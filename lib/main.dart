@@ -210,8 +210,10 @@ class _FinanceHomeState extends State<FinanceHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (value) => setState(() => tab = value),
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.emerald.withValues(alpha: .12),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        indicatorColor: widget.darkMode
+            ? const Color(0xFF1E5E50)
+            : AppColors.emerald.withValues(alpha: .12),
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.grid_view_rounded), label: 'Início'),

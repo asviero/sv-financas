@@ -29,6 +29,23 @@ abstract final class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: AppColors.emerald.withValues(alpha: .12),
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+                color: states.contains(WidgetState.selected)
+                    ? AppColors.emerald
+                    : AppColors.muted,
+              )),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+                color: states.contains(WidgetState.selected)
+                    ? AppColors.emerald
+                    : AppColors.muted,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w600
+                    : FontWeight.w400,
+              )),
+        ),
       );
 
   static ThemeData get dark => ThemeData(
@@ -51,6 +68,23 @@ abstract final class AppTheme {
           elevation: 0,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF102A43),
+          indicatorColor: const Color(0xFF1E5E50),
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+                color: states.contains(WidgetState.selected)
+                    ? const Color(0xFF7BE0B8)
+                    : const Color(0xFFAAC0D2),
+              )),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+                color: states.contains(WidgetState.selected)
+                    ? const Color(0xFF7BE0B8)
+                    : const Color(0xFFAAC0D2),
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w600
+                    : FontWeight.w400,
+              )),
         ),
       );
 }
