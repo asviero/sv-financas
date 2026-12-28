@@ -4,8 +4,11 @@ import '../models/transaction.dart';
 import '../theme/app_theme.dart';
 
 class TransactionTile extends StatelessWidget {
-  const TransactionTile({super.key, required this.transaction});
+  const TransactionTile(
+      {super.key, required this.transaction, this.onEdit, this.onDelete});
   final Transaction transaction;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -32,14 +35,29 @@ class TransactionTile extends StatelessWidget {
             '${transaction.category}${transaction.recurring ? ' · recorrente' : ''} · ${transaction.date}',
             style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
-          trailing: Text(
-            '${transaction.income ? '+' : '−'} ${formatMoney(transaction.amount)}',
-            style: TextStyle(
-              color: transaction.income ? AppColors.emerald : AppColors.ink,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
-          ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+                '${transaction.income ? '+' : '−'} ${formatMoney(transaction.amount)}',
+                style: TextStyle(
+                    color:
+                        transaction.income ? AppColors.emerald : AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12)),
+            if (onEdit != null || onDelete != null)
+              PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'edit') onEdit?.call();
+                    if (value == 'delete') onDelete?.call();
+                  },
+                  itemBuilder: (context) => [
+                        if (onEdit != null)
+                          const PopupMenuItem(
+                              value: 'edit', child: Text('Editar')),
+                        if (onDelete != null)
+                          const PopupMenuItem(
+                              value: 'delete', child: Text('Excluir'))
+                      ]),
+          ]),
         ),
       );
 }

@@ -9,9 +9,13 @@ class MovementsScreen extends StatefulWidget {
       {super.key,
       required this.transactions,
       required this.income,
-      required this.expenses});
+      required this.expenses,
+      required this.onEdit,
+      required this.onDelete});
   final List<Transaction> transactions;
   final double income, expenses;
+  final ValueChanged<Transaction> onEdit;
+  final ValueChanged<Transaction> onDelete;
   @override
   State<MovementsScreen> createState() => _MovementsScreenState();
 }
@@ -79,7 +83,10 @@ class _MovementsScreenState extends State<MovementsScreen> {
               child: Text('Nenhuma movimentação encontrada.',
                   style: TextStyle(color: AppColors.muted)))
         else
-          ...filtered.map((t) => TransactionTile(transaction: t)),
+          ...filtered.map((t) => TransactionTile(
+              transaction: t,
+              onEdit: () => widget.onEdit(t),
+              onDelete: () => widget.onDelete(t))),
       ],
     );
   }

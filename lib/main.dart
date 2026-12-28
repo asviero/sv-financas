@@ -62,7 +62,12 @@ class _FinanceHomeState extends State<FinanceHome> {
         onViewMovements: () => setState(() => tab = 1),
       ),
       MovementsScreen(
-          transactions: transactions, income: income, expenses: expenses),
+        transactions: transactions,
+        income: income,
+        expenses: expenses,
+        onEdit: editTransaction,
+        onDelete: deleteTransaction,
+      ),
       AssistantScreen(
           transactions: transactions, income: income, expenses: expenses),
       PlanningScreen(income: income, expenses: expenses),
@@ -126,18 +131,46 @@ class _FinanceHomeState extends State<FinanceHome> {
     );
   }
 
-  void addTransaction() {
-    final title = TextEditingController();
-    final amount = TextEditingController();
-    bool isIncome = false;
-    bool recurring = false;
-    String category = 'Outros';
-    DateTime date = DateTime.now();
+  void addTransaction() => showTransactionForm();
+
+  void editTransaction(Transaction transaction) =>
+      showTransactionForm(existing: transaction);
+
+  Future<void> deleteTransaction(Transaction transaction) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Excluir movimentação?'),
+        content: Text('O registro “${transaction.title}” será removido.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Excluir')),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      setState(() => transactions.remove(transaction));
+    }
+  }
+
+  void showTransactionForm({Transaction? existing}) {
+    final title = TextEditingController(text: existing?.title ?? '');
+    final amount = TextEditingController(
+        text: existing?.amount.toStringAsFixed(2).replaceAll('.', ',') ?? '');
+    bool isIncome = existing?.income ?? false;
+    bool recurring = existing?.recurring ?? false;
+    String category = existing?.category ?? 'Outros';
+    DateTime date = _parseTransactionDate(existing?.date) ?? DateTime.now();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Nova movimentação'),
+          title: Text(
+              existing == null ? 'Nova movimentação' : 'Editar movimentação'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -220,18 +253,23 @@ class _FinanceHomeState extends State<FinanceHome> {
                   );
                   return;
                 }
-                setState(() => transactions.insert(
-                      0,
-                      Transaction(
-                        title: title.text.trim(),
-                        category: category,
-                        amount: value,
-                        date:
-                            '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}',
-                        income: isIncome,
-                        recurring: recurring,
-                      ),
-                    ));
+                final updated = Transaction(
+                  title: title.text.trim(),
+                  category: category,
+                  amount: value,
+                  date:
+                      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}',
+                  income: isIncome,
+                  recurring: recurring,
+                );
+                setState(() {
+                  if (existing == null) {
+                    transactions.insert(0, updated);
+                  } else {
+                    final index = transactions.indexOf(existing);
+                    if (index >= 0) transactions[index] = updated;
+                  }
+                });
                 Navigator.pop(dialogContext);
               },
               child: const Text('Salvar'),
@@ -240,5 +278,16 @@ class _FinanceHomeState extends State<FinanceHome> {
         ),
       ),
     );
+  }
+
+  DateTime? _parseTransactionDate(String? value) {
+    if (value == null) return null;
+    final parts = value.split('/');
+    if (parts.length != 3) return DateTime.tryParse(value);
+    final day = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final year = int.tryParse(parts[2]);
+    if (day == null || month == null || year == null) return null;
+    return DateTime(year, month, day);
   }
 }
