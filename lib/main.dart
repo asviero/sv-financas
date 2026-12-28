@@ -32,7 +32,7 @@ class FinanceHome extends StatefulWidget {
 class _FinanceHomeState extends State<FinanceHome> {
   int tab = 0;
   bool showBalance = true;
-  final categories = const [
+  final categories = <String>[
     'Moradia',
     'Mercado',
     'Transporte',
@@ -70,8 +70,12 @@ class _FinanceHomeState extends State<FinanceHome> {
       ),
       AssistantScreen(
           transactions: transactions, income: income, expenses: expenses),
-      PlanningScreen(income: income, expenses: expenses),
-      const ProfileScreen(),
+      PlanningScreen(
+        income: income,
+        expenses: expenses,
+        transactions: transactions,
+      ),
+      ProfileScreen(transactions: transactions),
     ];
 
     return Scaffold(
@@ -171,72 +175,89 @@ class _FinanceHomeState extends State<FinanceHome> {
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(
               existing == null ? 'Nova movimentação' : 'Editar movimentação'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'Descrição')),
-              TextField(
-                controller: amount,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Valor (R\$)'),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: category,
-                decoration: const InputDecoration(labelText: 'Categoria'),
-                items: categories
-                    .map((item) =>
-                        DropdownMenuItem(value: item, child: Text(item)))
-                    .toList(),
-                onChanged: (value) =>
-                    setDialogState(() => category = value ?? category),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: dialogContext,
-                      initialDate: date,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now().add(const Duration(days: 3650)),
-                    );
-                    if (picked != null) setDialogState(() => date = picked);
-                  },
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: Text(
-                      'Data: ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: title,
+                    decoration: const InputDecoration(labelText: 'Descrição')),
+                TextField(
+                  controller: amount,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Valor (R\$)'),
                 ),
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Movimentação recorrente',
-                    style: TextStyle(fontSize: 13)),
-                value: recurring,
-                onChanged: (value) =>
-                    setDialogState(() => recurring = value ?? false),
-              ),
-              const SizedBox(height: 12),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(
-                      value: false,
-                      label: Text('Despesa'),
-                      icon: Icon(Icons.north_east)),
-                  ButtonSegment(
-                      value: true,
-                      label: Text('Receita'),
-                      icon: Icon(Icons.south_west)),
-                ],
-                selected: {isIncome},
-                onSelectionChanged: (value) =>
-                    setDialogState(() => isIncome = value.first),
-              ),
-            ],
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  decoration: const InputDecoration(labelText: 'Categoria'),
+                  items: categories
+                      .map((item) =>
+                          DropdownMenuItem(value: item, child: Text(item)))
+                      .toList(),
+                  onChanged: (value) =>
+                      setDialogState(() => category = value ?? category),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final newCategory = await _askForCategory(dialogContext);
+                      if (newCategory != null && mounted) {
+                        setState(() => categories.add(newCategory));
+                        setDialogState(() => category = newCategory);
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Adicionar categoria'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: dialogContext,
+                        initialDate: date,
+                        firstDate: DateTime(2000),
+                        lastDate:
+                            DateTime.now().add(const Duration(days: 3650)),
+                      );
+                      if (picked != null) setDialogState(() => date = picked);
+                    },
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(
+                        'Data: ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'),
+                  ),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Movimentação recorrente',
+                      style: TextStyle(fontSize: 13)),
+                  value: recurring,
+                  onChanged: (value) =>
+                      setDialogState(() => recurring = value ?? false),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                        value: false,
+                        label: Text('Despesa'),
+                        icon: Icon(Icons.north_east)),
+                    ButtonSegment(
+                        value: true,
+                        label: Text('Receita'),
+                        icon: Icon(Icons.south_west)),
+                  ],
+                  selected: {isIncome},
+                  onSelectionChanged: (value) =>
+                      setDialogState(() => isIncome = value.first),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -289,5 +310,42 @@ class _FinanceHomeState extends State<FinanceHome> {
     final year = int.tryParse(parts[2]);
     if (day == null || month == null || year == null) return null;
     return DateTime(year, month, day);
+  }
+
+  Future<String?> _askForCategory(BuildContext dialogContext) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: dialogContext,
+      builder: (context) => AlertDialog(
+        title: const Text('Nova categoria'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 24,
+          decoration: const InputDecoration(labelText: 'Nome da categoria'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isEmpty) return;
+              final duplicate = categories
+                  .any((item) => item.toLowerCase() == value.toLowerCase());
+              if (duplicate) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Essa categoria já existe.')));
+                return;
+              }
+              Navigator.pop(context, value);
+            },
+            child: const Text('Adicionar'),
+          ),
+        ],
+      ),
+    );
+    return result;
   }
 }

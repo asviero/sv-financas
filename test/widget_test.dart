@@ -52,4 +52,32 @@ void main() {
     expect(find.text('Reserva'), findsOneWidget);
     expect(find.textContaining('10%'), findsOneWidget);
   });
+
+  testWidgets('permite adicionar categoria personalizada', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Movimentos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar categoria'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Nome da categoria'), 'Pets');
+    await tester.tap(find.text('Adicionar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pets'), findsOneWidget);
+  });
+
+  testWidgets('mostra exportação CSV no perfil', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exportar meus dados'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Exportar movimentações'), findsOneWidget);
+    expect(find.textContaining('descricao,categoria,valor'), findsOneWidget);
+    expect(find.text('Copiar CSV'), findsOneWidget);
+  });
 }

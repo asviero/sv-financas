@@ -6,9 +6,13 @@ import '../models/transaction.dart';
 
 class PlanningScreen extends StatefulWidget {
   const PlanningScreen(
-      {super.key, required this.income, required this.expenses});
+      {super.key,
+      required this.income,
+      required this.expenses,
+      required this.transactions});
   final double income;
   final double expenses;
+  final List<Transaction> transactions;
 
   @override
   State<PlanningScreen> createState() => _PlanningScreenState();
@@ -19,6 +23,18 @@ class _PlanningScreenState extends State<PlanningScreen> {
   final price = TextEditingController();
   int installments = 1;
   double? get simulatedPrice => _parseAmount(price.text);
+
+  List<Transaction> get _thisMonth {
+    final today = DateTime.now();
+    return widget.transactions.where((transaction) {
+      final parts = transaction.date.split('/');
+      if (parts.length != 3) return false;
+      final date = DateTime.tryParse('${parts[2]}-${parts[1]}-${parts[0]}');
+      return date != null &&
+          date.year == today.year &&
+          date.month == today.month;
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -104,6 +120,14 @@ class _PlanningScreenState extends State<PlanningScreen> {
                               available: widget.income - widget.expenses),
                         ],
                       ]))),
+          const SizedBox(height: 26),
+          const Text('Resumo do mês',
+              style: TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          _MonthlySummary(transactions: _thisMonth),
         ],
       );
 
@@ -283,6 +307,104 @@ class _PlanningScreenState extends State<PlanningScreen> {
     }
     return double.tryParse(normalized.replaceAll(',', '.'));
   }
+}
+
+class _MonthlySummary extends StatelessWidget {
+  const _MonthlySummary({required this.transactions});
+  final List<Transaction> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = transactions
+        .where((t) => t.income)
+        .fold(0.0, (sum, t) => sum + t.amount);
+    final expenses = transactions
+        .where((t) => !t.income)
+        .fold(0.0, (sum, t) => sum + t.amount);
+    final categories = <String, double>{};
+    for (final transaction in transactions.where((t) => !t.income)) {
+      categories.update(
+          transaction.category, (value) => value + transaction.amount,
+          ifAbsent: () => transaction.amount);
+    }
+    final sortedCategories = categories.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: transactions.isEmpty
+                ? const Text('Não há movimentações registradas neste mês.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        Row(children: [
+                          Expanded(
+                              child: _ReportValue(
+                                  label: 'Entradas',
+                                  value: income,
+                                  color: AppColors.emerald)),
+                          Expanded(
+                              child: _ReportValue(
+                                  label: 'Saídas',
+                                  value: expenses,
+                                  color: const Color(0xFFD48743)))
+                        ]),
+                        const SizedBox(height: 10),
+                        _ReportValue(
+                            label: 'Diferença registrada',
+                            value: income - expenses,
+                            color: income >= expenses
+                                ? AppColors.emerald
+                                : Colors.red),
+                        if (sortedCategories.isNotEmpty) ...[
+                          const Divider(height: 24),
+                          const Text('Despesas por categoria',
+                              style: TextStyle(
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13)),
+                          const SizedBox(height: 8),
+                          ...sortedCategories.map((item) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Row(children: [
+                                Expanded(
+                                    child: Text(item.key,
+                                        style: const TextStyle(
+                                            color: AppColors.muted,
+                                            fontSize: 12))),
+                                Text(formatMoney(item.value),
+                                    style: const TextStyle(
+                                        color: AppColors.ink,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))
+                              ]))),
+                        ],
+                        const SizedBox(height: 8),
+                        const Text(
+                            'Resumo calculado apenas com os registros deste mês neste dispositivo.',
+                            style: TextStyle(
+                                color: AppColors.muted, fontSize: 11)),
+                      ])));
+  }
+}
+
+class _ReportValue extends StatelessWidget {
+  const _ReportValue(
+      {required this.label, required this.value, required this.color});
+  final String label;
+  final double value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+        const SizedBox(height: 4),
+        Text(formatMoney(value),
+            style: TextStyle(
+                color: color, fontSize: 13, fontWeight: FontWeight.w700))
+      ]);
 }
 
 class _ScenarioResult extends StatelessWidget {
