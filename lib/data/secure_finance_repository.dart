@@ -1,0 +1,54 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../models/financial_goal.dart';
+import '../models/transaction.dart';
+
+class FinanceSnapshot {
+  const FinanceSnapshot(
+      {required this.transactions,
+      required this.categories,
+      required this.goals});
+  final List<Transaction> transactions;
+  final List<String> categories;
+  final List<FinancialGoal> goals;
+}
+
+class SecureFinanceRepository {
+  SecureFinanceRepository({FlutterSecureStorage? storage})
+      : _storage = storage ?? const FlutterSecureStorage();
+  static const _key = 'sv_financas.personal_data.v1';
+  final FlutterSecureStorage _storage;
+
+  Future<FinanceSnapshot> load() async {
+    final raw = await _storage.read(key: _key);
+    if (raw == null || raw.isEmpty) {
+      return const FinanceSnapshot(transactions: [], categories: [], goals: []);
+    }
+    final data = jsonDecode(raw) as Map<String, dynamic>;
+    return FinanceSnapshot(
+      transactions: (data['transactions'] as List<dynamic>? ?? [])
+          .map((item) =>
+              Transaction.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
+      categories: (data['categories'] as List<dynamic>? ?? []).cast<String>(),
+      goals: (data['goals'] as List<dynamic>? ?? [])
+          .map((item) =>
+              FinancialGoal.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
+    );
+  }
+
+  Future<void> save(FinanceSnapshot snapshot) async {
+    final data = {
+      'transactions':
+          snapshot.transactions.map((item) => item.toJson()).toList(),
+      'categories': snapshot.categories,
+      'goals': snapshot.goals.map((item) => item.toJson()).toList(),
+    };
+    await _storage.write(key: _key, value: jsonEncode(data));
+  }
+
+  Future<void> clear() => _storage.delete(key: _key);
+}

@@ -30,4 +30,27 @@ abstract final class AppTheme {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       );
+
+  static ThemeData get dark => ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0B1723),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.emerald,
+          brightness: Brightness.dark,
+          surface: const Color(0xFF142536),
+        ),
+        fontFamily: 'Roboto',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0B1723),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF142536),
+          elevation: 0,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+      );
 }

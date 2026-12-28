@@ -5,8 +5,16 @@ import '../models/transaction.dart';
 import '../theme/app_theme.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.transactions});
+  const ProfileScreen(
+      {super.key,
+      required this.transactions,
+      required this.onDeleteAllData,
+      required this.darkMode,
+      required this.onToggleDarkMode});
   final List<Transaction> transactions;
+  final Future<void> Function() onDeleteAllData;
+  final bool darkMode;
+  final VoidCallback onToggleDarkMode;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -27,6 +35,15 @@ class ProfileScreen extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('Perfil local · dados neste dispositivo'))),
           const SizedBox(height: 12),
+          Card(
+              child: SwitchListTile(
+            secondary:
+                const Icon(Icons.dark_mode_outlined, color: AppColors.emerald),
+            title: const Text('Modo noturno'),
+            subtitle: Text(darkMode ? 'Ativado' : 'Desativado'),
+            value: darkMode,
+            onChanged: (_) => onToggleDarkMode(),
+          )),
           _ProfileOption(
               title: 'Preferências',
               icon: Icons.tune,
@@ -42,6 +59,10 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.download_outlined,
               onTap: () => _export(context)),
           _ProfileOption(
+              title: 'Excluir dados deste dispositivo',
+              icon: Icons.delete_outline,
+              onTap: () => _confirmDelete(context)),
+          _ProfileOption(
               title: 'Sobre SV Finanças',
               icon: Icons.info_outline,
               onTap: () => _message(context, 'SV Finanças · versão MVP 0.1')),
@@ -55,6 +76,26 @@ class ProfileScreen extends StatelessWidget {
   void _message(BuildContext context, String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Excluir dados locais?'),
+        content: const Text(
+            'Isso remove permanentemente as movimentações, metas e categorias salvas neste dispositivo.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Excluir dados')),
+        ],
+      ),
+    );
+    if (confirmed == true) await onDeleteAllData();
+  }
 
   Future<void> _export(BuildContext context) async {
     final rows = <String>['descricao,categoria,valor,tipo,data,recorrente'];

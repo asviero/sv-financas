@@ -9,17 +9,20 @@ class PlanningScreen extends StatefulWidget {
       {super.key,
       required this.income,
       required this.expenses,
-      required this.transactions});
+      required this.transactions,
+      required this.goals,
+      required this.onGoalsChanged});
   final double income;
   final double expenses;
   final List<Transaction> transactions;
+  final List<FinancialGoal> goals;
+  final VoidCallback onGoalsChanged;
 
   @override
   State<PlanningScreen> createState() => _PlanningScreenState();
 }
 
 class _PlanningScreenState extends State<PlanningScreen> {
-  final goals = <FinancialGoal>[];
   final price = TextEditingController();
   int installments = 1;
   double? get simulatedPrice => _parseAmount(price.text);
@@ -49,7 +52,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
           const Text('Pequenos passos, planos maiores.',
               style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 20),
-          if (goals.isEmpty)
+          if (widget.goals.isEmpty)
             const Card(
                 child: Padding(
                     padding: EdgeInsets.all(18),
@@ -69,7 +72,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                                   height: 1.5))
                         ])))
           else
-            ...goals.map(_goalCard),
+            ...widget.goals.map(_goalCard),
           const SizedBox(height: 20),
           FilledButton.icon(
               onPressed: createGoal,
@@ -259,7 +262,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 ],
               )),
     );
-    if (result != null && mounted) setState(() => goals.add(result));
+    if (result != null && mounted) {
+      setState(() => widget.goals.add(result));
+      widget.onGoalsChanged();
+    }
   }
 
   Future<void> addContribution(FinancialGoal goal) async {
@@ -296,6 +302,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     if (contribution != null && mounted) {
       setState(() =>
           goal.saved = (goal.saved + contribution).clamp(0.0, goal.target));
+      widget.onGoalsChanged();
     }
   }
 

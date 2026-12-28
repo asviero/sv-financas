@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'data/secure_finance_repository.dart';
+import 'models/financial_goal.dart';
 import 'models/transaction.dart';
 import 'screens/assistant_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -10,26 +12,41 @@ import 'theme/app_theme.dart';
 
 void main() => runApp(const SVFinancasApp());
 
-class SVFinancasApp extends StatelessWidget {
+class SVFinancasApp extends StatefulWidget {
   const SVFinancasApp({super.key});
+
+  @override
+  State<SVFinancasApp> createState() => _SVFinancasAppState();
+}
+
+class _SVFinancasAppState extends State<SVFinancasApp> {
+  bool darkMode = false;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'SV Finanças',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
-        home: const FinanceHome(),
+        darkTheme: AppTheme.dark,
+        themeMode: darkMode ? ThemeMode.dark : ThemeMode.light,
+        home: FinanceHome(
+            darkMode: darkMode,
+            onToggleDarkMode: () => setState(() => darkMode = !darkMode)),
       );
 }
 
 class FinanceHome extends StatefulWidget {
-  const FinanceHome({super.key});
+  const FinanceHome(
+      {super.key, required this.darkMode, required this.onToggleDarkMode});
+  final bool darkMode;
+  final VoidCallback onToggleDarkMode;
 
   @override
   State<FinanceHome> createState() => _FinanceHomeState();
 }
 
 class _FinanceHomeState extends State<FinanceHome> {
+  final repository = SecureFinanceRepository();
   int tab = 0;
   bool showBalance = true;
   final categories = <String>[
@@ -42,6 +59,71 @@ class _FinanceHomeState extends State<FinanceHome> {
     'Outros'
   ];
   final transactions = <Transaction>[];
+  final goals = <FinancialGoal>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final snapshot = await repository.load();
+      if (!mounted) return;
+      setState(() {
+        transactions.addAll(snapshot.transactions);
+        goals.addAll(snapshot.goals);
+        for (final category in snapshot.categories) {
+          if (!categories.contains(category)) {
+            categories.add(category);
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveData() async {
+    try {
+      await repository.save(FinanceSnapshot(
+          transactions: transactions, categories: categories, goals: goals));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Não foi possível salvar os dados protegidos neste dispositivo.')));
+      }
+    }
+  }
+
+  Future<void> deleteAllData() async {
+    try {
+      await repository.clear();
+      if (!mounted) return;
+      setState(() {
+        transactions.clear();
+        goals.clear();
+        categories
+          ..clear()
+          ..addAll([
+            'Moradia',
+            'Mercado',
+            'Transporte',
+            'Saúde',
+            'Lazer',
+            'Renda',
+            'Outros'
+          ]);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dados locais removidos.')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Não foi possível remover os dados protegidos.')));
+      }
+    }
+  }
 
   double get income => transactions
       .where((t) => t.income)
@@ -74,8 +156,18 @@ class _FinanceHomeState extends State<FinanceHome> {
         income: income,
         expenses: expenses,
         transactions: transactions,
+        goals: goals,
+        onGoalsChanged: () {
+          setState(() {});
+          _saveData();
+        },
       ),
-      ProfileScreen(transactions: transactions),
+      ProfileScreen(
+        transactions: transactions,
+        onDeleteAllData: deleteAllData,
+        darkMode: widget.darkMode,
+        onToggleDarkMode: widget.onToggleDarkMode,
+      ),
     ];
 
     return Scaffold(
@@ -158,6 +250,7 @@ class _FinanceHomeState extends State<FinanceHome> {
     );
     if (confirmed == true && mounted) {
       setState(() => transactions.remove(transaction));
+      _saveData();
     }
   }
 
@@ -206,6 +299,7 @@ class _FinanceHomeState extends State<FinanceHome> {
                       final newCategory = await _askForCategory(dialogContext);
                       if (newCategory != null && mounted) {
                         setState(() => categories.add(newCategory));
+                        _saveData();
                         setDialogState(() => category = newCategory);
                       }
                     },
@@ -291,6 +385,7 @@ class _FinanceHomeState extends State<FinanceHome> {
                     if (index >= 0) transactions[index] = updated;
                   }
                 });
+                _saveData();
                 Navigator.pop(dialogContext);
               },
               child: const Text('Salvar'),

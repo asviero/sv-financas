@@ -14,7 +14,8 @@ flutter run
 ## Estado do MVP
 
 - Dashboard e navegação inferior para início, movimentos, SV IA, planejamento e perfil.
-- Cadastro manual de receitas e despesas com resumo calculado a partir dos registros da sessão.
+- Cadastro manual de receitas e despesas com categorias, data e recorrência.
+- Persistência local protegida para movimentações, categorias personalizadas e metas, por meio do armazenamento seguro nativo.
 - Ocultação visual dos valores na tela inicial.
 - Estados vazios explícitos: nenhum dado financeiro é preenchido ou apresentado como dado real.
 - Insight local determinístico que informa a soma de entradas menos saídas registradas. Não é um modelo de IA nem uma previsão.
@@ -22,7 +23,7 @@ flutter run
 
 ## Limites atuais
 
-Os registros existem somente em memória e somem ao fechar o app. Não há autenticação, armazenamento persistente, sincronização, criptografia de dados em repouso, API de IA, painel administrativo, assinatura ou conexão bancária. Os atalhos correspondentes avisam quando a função depende de configuração futura. Não introduza credenciais ou chaves no cliente Flutter.
+Não há autenticação, sincronização, API de IA, painel administrativo, assinatura ou conexão bancária. Os dados são protegidos localmente pelo cofre seguro do sistema e não são sincronizados nem recuperáveis em outro aparelho. Os atalhos correspondentes avisam quando a função depende de configuração futura. Não introduza credenciais ou chaves no cliente Flutter.
 
 ## Próxima arquitetura
 

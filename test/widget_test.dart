@@ -80,4 +80,15 @@ void main() {
     expect(find.textContaining('descricao,categoria,valor'), findsOneWidget);
     expect(find.text('Copiar CSV'), findsOneWidget);
   });
+
+  testWidgets('alterna entre tema claro e noturno pelo perfil', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark);
+  });
 }
