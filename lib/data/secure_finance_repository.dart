@@ -19,6 +19,7 @@ class SecureFinanceRepository {
   SecureFinanceRepository({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
   static const _key = 'sv_financas.personal_data.v1';
+  static const _themeKey = 'sv_financas.dark_mode.v1';
   final FlutterSecureStorage _storage;
 
   Future<FinanceSnapshot> load() async {
@@ -51,4 +52,10 @@ class SecureFinanceRepository {
   }
 
   Future<void> clear() => _storage.delete(key: _key);
+
+  Future<bool> readDarkMode() async =>
+      await _storage.read(key: _themeKey) == 'true';
+
+  Future<void> writeDarkMode(bool enabled) =>
+      _storage.write(key: _themeKey, value: enabled ? 'true' : 'false');
 }

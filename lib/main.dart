@@ -20,7 +20,26 @@ class SVFinancasApp extends StatefulWidget {
 }
 
 class _SVFinancasAppState extends State<SVFinancasApp> {
+  final preferences = SecureFinanceRepository();
   bool darkMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemePreference();
+  }
+
+  Future<void> _loadThemePreference() async {
+    try {
+      final enabled = await preferences.readDarkMode();
+      if (mounted) setState(() => darkMode = enabled);
+    } catch (_) {}
+  }
+
+  void _toggleDarkMode() {
+    setState(() => darkMode = !darkMode);
+    preferences.writeDarkMode(darkMode).catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -29,9 +48,8 @@ class _SVFinancasAppState extends State<SVFinancasApp> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: darkMode ? ThemeMode.dark : ThemeMode.light,
-        home: FinanceHome(
-            darkMode: darkMode,
-            onToggleDarkMode: () => setState(() => darkMode = !darkMode)),
+        home:
+            FinanceHome(darkMode: darkMode, onToggleDarkMode: _toggleDarkMode),
       );
 }
 
