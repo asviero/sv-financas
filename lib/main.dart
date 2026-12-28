@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+
+import 'models/transaction.dart';
+import 'screens/assistant_screen.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/movements_screen.dart';
+import 'screens/planning_screen.dart';
+import 'screens/profile_screen.dart';
+import 'theme/app_theme.dart';
+
+void main() => runApp(const SVFinancasApp());
+
+class SVFinancasApp extends StatelessWidget {
+  const SVFinancasApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'SV Finanças',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: const FinanceHome(),
+      );
+}
+
+class FinanceHome extends StatefulWidget {
+  const FinanceHome({super.key});
+
+  @override
+  State<FinanceHome> createState() => _FinanceHomeState();
+}
+
+class _FinanceHomeState extends State<FinanceHome> {
+  int tab = 0;
+  bool showBalance = true;
+  final categories = const [
+    'Moradia',
+    'Mercado',
+    'Transporte',
+    'Saúde',
+    'Lazer',
+    'Renda',
+    'Outros'
+  ];
+  final transactions = <Transaction>[];
+
+  double get income => transactions
+      .where((t) => t.income)
+      .fold(0, (total, t) => total + t.amount);
+  double get expenses => transactions
+      .where((t) => !t.income)
+      .fold(0, (total, t) => total + t.amount);
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      DashboardScreen(
+        transactions: transactions,
+        income: income,
+        expenses: expenses,
+        showBalance: showBalance,
+        onToggleBalance: () => setState(() => showBalance = !showBalance),
+        onViewMovements: () => setState(() => tab = 1),
+      ),
+      MovementsScreen(
+          transactions: transactions, income: income, expenses: expenses),
+      AssistantScreen(
+          transactions: transactions, income: income, expenses: expenses),
+      PlanningScreen(income: income, expenses: expenses),
+      const ProfileScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        leadingWidth: 64,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 18),
+          child: CircleAvatar(
+            backgroundColor: AppColors.navy,
+            child: Text('SV',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        title: const Text('SV Finanças',
+            style:
+                TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+        actions: [
+          IconButton(
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('Você está em dia. Nenhum aviso novo.')),
+            ),
+            icon: const Icon(Icons.notifications_none_rounded),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+          top: false, child: IndexedStack(index: tab, children: pages)),
+      floatingActionButton: tab == 1
+          ? FloatingActionButton.extended(
+              onPressed: addTransaction,
+              backgroundColor: AppColors.emerald,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: const Text('Adicionar'),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (value) => setState(() => tab = value),
+        backgroundColor: Colors.white,
+        indicatorColor: AppColors.emerald.withValues(alpha: .12),
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.grid_view_rounded), label: 'Início'),
+          NavigationDestination(
+              icon: Icon(Icons.swap_horiz_rounded), label: 'Movimentos'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'SV IA'),
+          NavigationDestination(
+              icon: Icon(Icons.track_changes_rounded), label: 'Planos'),
+          NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded), label: 'Perfil'),
+        ],
+      ),
+    );
+  }
+
+  void addTransaction() {
+    final title = TextEditingController();
+    final amount = TextEditingController();
+    bool isIncome = false;
+    bool recurring = false;
+    String category = 'Outros';
+    DateTime date = DateTime.now();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Nova movimentação'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: title,
+                  decoration: const InputDecoration(labelText: 'Descrição')),
+              TextField(
+                controller: amount,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Valor (R\$)'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                decoration: const InputDecoration(labelText: 'Categoria'),
+                items: categories
+                    .map((item) =>
+                        DropdownMenuItem(value: item, child: Text(item)))
+                    .toList(),
+                onChanged: (value) =>
+                    setDialogState(() => category = value ?? category),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: dialogContext,
+                      initialDate: date,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime.now().add(const Duration(days: 3650)),
+                    );
+                    if (picked != null) setDialogState(() => date = picked);
+                  },
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: Text(
+                      'Data: ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Movimentação recorrente',
+                    style: TextStyle(fontSize: 13)),
+                value: recurring,
+                onChanged: (value) =>
+                    setDialogState(() => recurring = value ?? false),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                      value: false,
+                      label: Text('Despesa'),
+                      icon: Icon(Icons.north_east)),
+                  ButtonSegment(
+                      value: true,
+                      label: Text('Receita'),
+                      icon: Icon(Icons.south_west)),
+                ],
+                selected: {isIncome},
+                onSelectionChanged: (value) =>
+                    setDialogState(() => isIncome = value.first),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: () {
+                final value = double.tryParse(amount.text.replaceAll(',', '.'));
+                if (title.text.trim().isEmpty || value == null || value <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content:
+                            Text('Informe uma descrição e um valor válido.')),
+                  );
+                  return;
+                }
+                setState(() => transactions.insert(
+                      0,
+                      Transaction(
+                        title: title.text.trim(),
+                        category: category,
+                        amount: value,
+                        date:
+                            '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}',
+                        income: isIncome,
+                        recurring: recurring,
+                      ),
+                    ));
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Salvar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

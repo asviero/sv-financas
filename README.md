@@ -1,0 +1,38 @@
+# SV Finanças
+
+MVP mobile em Flutter/Dart para registro manual e acompanhamento de finanças pessoais. A marca usa a sigla SV em vez de Money Mind.
+
+## Executar
+
+Requer Flutter estável instalado.
+
+```sh
+flutter pub get
+flutter run
+```
+
+## Estado do MVP
+
+- Dashboard e navegação inferior para início, movimentos, SV IA, planejamento e perfil.
+- Cadastro manual de receitas e despesas com resumo calculado a partir dos registros da sessão.
+- Ocultação visual dos valores na tela inicial.
+- Estados vazios explícitos: nenhum dado financeiro é preenchido ou apresentado como dado real.
+- Insight local determinístico que informa a soma de entradas menos saídas registradas. Não é um modelo de IA nem uma previsão.
+- Tema visual baseado em azul-marinho, esmeralda e superfícies claras.
+
+## Limites atuais
+
+Os registros existem somente em memória e somem ao fechar o app. Não há autenticação, armazenamento persistente, sincronização, criptografia de dados em repouso, API de IA, painel administrativo, assinatura ou conexão bancária. Os atalhos correspondentes avisam quando a função depende de configuração futura. Não introduza credenciais ou chaves no cliente Flutter.
+
+## Próxima arquitetura
+
+1. Adicionar camadas de domínio, repositórios e serviços com testes unitários.
+2. Definir backend PostgreSQL com isolamento por usuário, autenticação e políticas de acesso; guardar comprovantes em armazenamento privado com URLs temporárias.
+3. Integrar IA somente por backend, enviando o mínimo autorizado, com contexto rastreável e premissas explícitas.
+4. Integrar Open Finance por provedor autorizado e consentimento revogável; nunca receber ou armazenar credenciais bancárias.
+5. Implementar exportação e exclusão de dados, trilha de eventos de segurança, política de privacidade e revisão regulatória/LGPD.
+6. Adicionar metas, simuladores, notificações, assinaturas de loja e painel administrativo com métricas agregadas.
+
+## Testes
+
+`flutter test` executa o teste de widget inicial. A execução depende da instalação funcional do SDK Flutter no ambiente.
