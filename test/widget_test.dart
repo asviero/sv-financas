@@ -91,4 +91,33 @@ void main() {
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark);
   });
+
+  testWidgets('filtra movimentações por tipo', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Movimentos'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Descrição'), 'Pagamento');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Valor (R\$)'), '500');
+    await tester.tap(find.text('Receita'));
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Descrição'), 'Almoço');
+    await tester.enterText(find.widgetWithText(TextField, 'Valor (R\$)'), '35');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Receitas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pagamento'), findsOneWidget);
+    expect(find.text('Almoço'), findsNothing);
+  });
 }
