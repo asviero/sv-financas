@@ -11,12 +11,18 @@ class PlanningScreen extends StatefulWidget {
       required this.expenses,
       required this.transactions,
       required this.goals,
-      required this.onGoalsChanged});
+      required this.categories,
+      required this.budgets,
+      required this.onGoalsChanged,
+      required this.onBudgetsChanged});
   final double income;
   final double expenses;
   final List<Transaction> transactions;
   final List<FinancialGoal> goals;
+  final List<String> categories;
+  final Map<String, double> budgets;
   final VoidCallback onGoalsChanged;
+  final VoidCallback onBudgetsChanged;
 
   @override
   State<PlanningScreen> createState() => _PlanningScreenState();
@@ -131,8 +137,121 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           _MonthlySummary(transactions: _thisMonth),
+          const SizedBox(height: 24),
+          const Text('Orçamento por categoria',
+              style: TextStyle(
+                  color: AppColors.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          if (widget.budgets.isEmpty)
+            const Text(
+                'Defina limites para acompanhar seus gastos por categoria.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12))
+          else
+            ...widget.budgets.entries.map(_budgetCard),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+              onPressed: _editBudget,
+              icon: const Icon(Icons.add),
+              label: const Text('Definir orçamento')),
         ],
       );
+
+  Widget _budgetCard(MapEntry<String, double> item) {
+    final spent = _thisMonth
+        .where((t) => !t.income && t.category == item.key)
+        .fold(0.0, (sum, t) => sum + t.amount);
+    final progress =
+        item.value <= 0 ? 0.0 : (spent / item.value).clamp(0.0, 1.0);
+    final over = spent > item.value;
+    return Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+            padding: const EdgeInsets.all(14),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                    child: Text(item.key,
+                        style: const TextStyle(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w600))),
+                IconButton(
+                    tooltip: 'Remover orçamento',
+                    onPressed: () {
+                      setState(() => widget.budgets.remove(item.key));
+                      widget.onBudgetsChanged();
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 19))
+              ]),
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 8,
+                      backgroundColor: const Color(0xFFE8EEF1),
+                      color: over ? Colors.red : AppColors.emerald)),
+              const SizedBox(height: 7),
+              Text(
+                  '${formatMoney(spent)} de ${formatMoney(item.value)} usados${over ? ' · limite excedido' : ''}',
+                  style: TextStyle(
+                      color: over ? Colors.red : AppColors.muted,
+                      fontSize: 12)),
+            ])));
+  }
+
+  Future<void> _editBudget() async {
+    if (widget.categories.isEmpty) return;
+    final amount = TextEditingController();
+    String category = widget.categories.first;
+    final result = await showDialog<(String, double)>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+            builder: (dialogContext, setDialog) => AlertDialog(
+                  title: const Text('Definir orçamento'),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    DropdownButtonFormField<String>(
+                        initialValue: category,
+                        decoration:
+                            const InputDecoration(labelText: 'Categoria'),
+                        items: widget.categories
+                            .map((item) => DropdownMenuItem(
+                                value: item, child: Text(item)))
+                            .toList(),
+                        onChanged: (value) =>
+                            setDialog(() => category = value ?? category)),
+                    TextField(
+                        controller: amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Limite mensal (R\$)')),
+                  ]),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancelar')),
+                    FilledButton(
+                        onPressed: () {
+                          final value = _parseAmount(amount.text);
+                          if (value == null || value <= 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Informe um limite maior que zero.')));
+                            return;
+                          }
+                          Navigator.pop(dialogContext, (category, value));
+                        },
+                        child: const Text('Salvar'))
+                  ],
+                )));
+    if (result != null && mounted) {
+      setState(() => widget.budgets[result.$1] = result.$2);
+      widget.onBudgetsChanged();
+    }
+  }
 
   Widget _goalCard(FinancialGoal goal) {
     final progress = (goal.saved / goal.target).clamp(0.0, 1.0);

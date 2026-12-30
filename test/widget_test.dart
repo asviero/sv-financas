@@ -139,4 +139,21 @@ void main() {
     expect(find.text('Fluxo do mês'), findsOneWidget);
     expect(find.text('Despesas'), findsOneWidget);
   });
+
+  testWidgets('permite definir orçamento mensal por categoria', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Planos'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Definir orçamento'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Definir orçamento'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Limite mensal (R\$)'), '1000');
+    await tester.tap(find.text('Salvar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Moradia'), findsOneWidget);
+    expect(find.textContaining('de R\$ 1000,00 usados'), findsOneWidget);
+  });
 }

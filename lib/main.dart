@@ -78,6 +78,7 @@ class _FinanceHomeState extends State<FinanceHome> {
   ];
   final transactions = <Transaction>[];
   final goals = <FinancialGoal>[];
+  final budgets = <String, double>{};
 
   @override
   void initState() {
@@ -92,6 +93,7 @@ class _FinanceHomeState extends State<FinanceHome> {
       setState(() {
         transactions.addAll(snapshot.transactions);
         goals.addAll(snapshot.goals);
+        budgets.addAll(snapshot.budgets);
         for (final category in snapshot.categories) {
           if (!categories.contains(category)) {
             categories.add(category);
@@ -104,7 +106,10 @@ class _FinanceHomeState extends State<FinanceHome> {
   Future<void> _saveData() async {
     try {
       await repository.save(FinanceSnapshot(
-          transactions: transactions, categories: categories, goals: goals));
+          transactions: transactions,
+          categories: categories,
+          goals: goals,
+          budgets: budgets));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -121,6 +126,7 @@ class _FinanceHomeState extends State<FinanceHome> {
       setState(() {
         transactions.clear();
         goals.clear();
+        budgets.clear();
         categories
           ..clear()
           ..addAll([
@@ -175,7 +181,14 @@ class _FinanceHomeState extends State<FinanceHome> {
         expenses: expenses,
         transactions: transactions,
         goals: goals,
+        categories:
+            categories.where((category) => category != 'Renda').toList(),
+        budgets: budgets,
         onGoalsChanged: () {
+          setState(() {});
+          _saveData();
+        },
+        onBudgetsChanged: () {
           setState(() {});
           _saveData();
         },
