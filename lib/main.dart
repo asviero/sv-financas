@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/secure_finance_repository.dart';
 import 'models/financial_goal.dart';
 import 'models/transaction.dart';
 import 'screens/assistant_screen.dart';
+import 'screens/auth_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/movements_screen.dart';
 import 'screens/planning_screen.dart';
@@ -11,7 +13,18 @@ import 'screens/profile_screen.dart';
 import 'services/recurring_reminder_service.dart';
 import 'theme/app_theme.dart';
 
-void main() => runApp(const SVFinancasApp());
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabasePublishableKey =
+    String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty) {
+    await Supabase.initialize(
+        url: supabaseUrl, publishableKey: supabasePublishableKey);
+  }
+  runApp(const SVFinancasApp());
+}
 
 class SVFinancasApp extends StatefulWidget {
   const SVFinancasApp({super.key});
@@ -49,9 +62,31 @@ class _SVFinancasAppState extends State<SVFinancasApp> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: darkMode ? ThemeMode.dark : ThemeMode.light,
-        home:
-            FinanceHome(darkMode: darkMode, onToggleDarkMode: _toggleDarkMode),
+        home: supabaseUrl.isEmpty || supabasePublishableKey.isEmpty
+            ? FinanceHome(darkMode: darkMode, onToggleDarkMode: _toggleDarkMode)
+            : AuthGate(
+                darkMode: darkMode,
+                onToggleDarkMode: _toggleDarkMode,
+              ),
       );
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate(
+      {super.key, required this.darkMode, required this.onToggleDarkMode});
+  final bool darkMode;
+  final VoidCallback onToggleDarkMode;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        if (Supabase.instance.client.auth.currentSession != null) {
+          return FinanceHome(
+              darkMode: darkMode, onToggleDarkMode: onToggleDarkMode);
+        }
+        return const AuthScreen();
+      });
 }
 
 class FinanceHome extends StatefulWidget {
@@ -286,6 +321,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
           setState(() => displayName = value);
           _saveData();
         },
+        authenticated: supabaseUrl.isNotEmpty &&
+            Supabase.instance.client.auth.currentSession != null,
+        onSignOut: () => Supabase.instance.client.auth.signOut(),
       ),
     ];
 

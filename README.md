@@ -8,8 +8,12 @@ Requer Flutter estável instalado.
 
 ```sh
 flutter pub get
-flutter run
+flutter run --dart-define=SUPABASE_URL=https://SEU-PROJETO.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=SUA_CHAVE_PUBLICAVEL
 ```
+
+O cadastro de conta envia a confirmação para `com.svfinancas.app://login-callback/`.
+Adicione exatamente essa URL em Supabase → Authentication → URL Configuration → Redirect URLs.
+O Android e o iOS registram esse esquema para abrir o app a partir do e-mail.
 
 ## Estado do MVP
 

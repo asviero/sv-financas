@@ -12,13 +12,17 @@ class ProfileScreen extends StatelessWidget {
       required this.darkMode,
       required this.onToggleDarkMode,
       required this.displayName,
-      required this.onNameChanged});
+      required this.onNameChanged,
+      this.authenticated = false,
+      this.onSignOut});
   final List<Transaction> transactions;
   final Future<void> Function() onDeleteAllData;
   final bool darkMode;
   final VoidCallback onToggleDarkMode;
   final String displayName;
   final ValueChanged<String> onNameChanged;
+  final bool authenticated;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -49,6 +53,11 @@ class ProfileScreen extends StatelessWidget {
                   : 'Alterar meu nome',
               icon: Icons.badge_outlined,
               onTap: () => _editName(context)),
+          if (authenticated)
+            _ProfileOption(
+                title: 'Sair da conta',
+                icon: Icons.logout,
+                onTap: onSignOut ?? () {}),
           Card(
               child: SwitchListTile(
             secondary:
