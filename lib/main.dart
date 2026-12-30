@@ -81,6 +81,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
   final transactions = <Transaction>[];
   final goals = <FinancialGoal>[];
   final budgets = <String, double>{};
+  String displayName = '';
   bool dataReady = false;
 
   @override
@@ -111,6 +112,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
         transactions.addAll(snapshot.transactions);
         goals.addAll(snapshot.goals);
         budgets.addAll(snapshot.budgets);
+        displayName = snapshot.displayName;
         for (final category in snapshot.categories) {
           if (!categories.contains(category)) {
             categories.add(category);
@@ -135,7 +137,8 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
           transactions: transactions,
           categories: categories,
           goals: goals,
-          budgets: budgets));
+          budgets: budgets,
+          displayName: displayName));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -205,6 +208,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
         transactions.clear();
         goals.clear();
         budgets.clear();
+        displayName = '';
         categories
           ..clear()
           ..addAll([
@@ -241,6 +245,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
         transactions: transactions,
         income: income,
         expenses: expenses,
+        displayName: displayName,
         showBalance: showBalance,
         onToggleBalance: () => setState(() => showBalance = !showBalance),
         onViewMovements: () => setState(() => tab = 1),
@@ -276,6 +281,11 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
         onDeleteAllData: deleteAllData,
         darkMode: widget.darkMode,
         onToggleDarkMode: widget.onToggleDarkMode,
+        displayName: displayName,
+        onNameChanged: (value) {
+          setState(() => displayName = value);
+          _saveData();
+        },
       ),
     ];
 

@@ -10,11 +10,13 @@ class DashboardScreen extends StatelessWidget {
       required this.transactions,
       required this.income,
       required this.expenses,
+      required this.displayName,
       required this.showBalance,
       required this.onToggleBalance,
       required this.onViewMovements});
   final List<Transaction> transactions;
   final double income, expenses;
+  final String displayName;
   final bool showBalance;
   final VoidCallback onToggleBalance, onViewMovements;
 
@@ -29,8 +31,11 @@ class DashboardScreen extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1)),
           const SizedBox(height: 5),
-          const Text('Seu dinheiro, com clareza.',
-              style: TextStyle(
+          Text(
+              displayName.trim().isEmpty
+                  ? 'Seu dinheiro, com clareza.'
+                  : 'Olá, ${displayName.trim()}!',
+              style: const TextStyle(
                   color: AppColors.ink,
                   fontSize: 23,
                   fontWeight: FontWeight.w700)),

@@ -10,11 +10,15 @@ class ProfileScreen extends StatelessWidget {
       required this.transactions,
       required this.onDeleteAllData,
       required this.darkMode,
-      required this.onToggleDarkMode});
+      required this.onToggleDarkMode,
+      required this.displayName,
+      required this.onNameChanged});
   final List<Transaction> transactions;
   final Future<void> Function() onDeleteAllData;
   final bool darkMode;
   final VoidCallback onToggleDarkMode;
+  final String displayName;
+  final ValueChanged<String> onNameChanged;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -26,15 +30,25 @@ class ProfileScreen extends StatelessWidget {
                   fontSize: 24,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 18),
-          const Card(
+          Card(
               child: ListTile(
-                  leading: CircleAvatar(
+                  leading: const CircleAvatar(
                       backgroundColor: AppColors.navy,
                       child: Text('SV', style: TextStyle(color: Colors.white))),
-                  title: Text('Olá! 👋',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Perfil local · dados neste dispositivo'))),
+                  title: Text(
+                      displayName.trim().isEmpty
+                          ? 'Olá! 👋'
+                          : 'Olá, ${displayName.trim()}! 👋',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle:
+                      const Text('Perfil local · dados neste dispositivo'))),
           const SizedBox(height: 12),
+          _ProfileOption(
+              title: displayName.trim().isEmpty
+                  ? 'Adicionar meu nome'
+                  : 'Alterar meu nome',
+              icon: Icons.badge_outlined,
+              onTap: () => _editName(context)),
           Card(
               child: SwitchListTile(
             secondary:
@@ -76,6 +90,31 @@ class ProfileScreen extends StatelessWidget {
   void _message(BuildContext context, String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _editName(BuildContext context) async {
+    final controller = TextEditingController(text: displayName);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Seu nome'),
+        content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 40,
+            decoration: const InputDecoration(labelText: 'Nome para exibir')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (value != null) onNameChanged(value);
+  }
 
   Future<void> _confirmDelete(BuildContext context) async {
     final confirmed = await showDialog<bool>(

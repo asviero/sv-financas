@@ -10,11 +10,13 @@ class FinanceSnapshot {
       {required this.transactions,
       required this.categories,
       required this.goals,
-      required this.budgets});
+      required this.budgets,
+      required this.displayName});
   final List<Transaction> transactions;
   final List<String> categories;
   final List<FinancialGoal> goals;
   final Map<String, double> budgets;
+  final String displayName;
 }
 
 class SecureFinanceRepository {
@@ -28,7 +30,11 @@ class SecureFinanceRepository {
     final raw = await _storage.read(key: _key);
     if (raw == null || raw.isEmpty) {
       return const FinanceSnapshot(
-          transactions: [], categories: [], goals: [], budgets: {});
+          transactions: [],
+          categories: [],
+          goals: [],
+          budgets: {},
+          displayName: '');
     }
     final data = jsonDecode(raw) as Map<String, dynamic>;
     return FinanceSnapshot(
@@ -43,6 +49,7 @@ class SecureFinanceRepository {
           .toList(),
       budgets: (data['budgets'] as Map<String, dynamic>? ?? {})
           .map((key, value) => MapEntry(key, (value as num).toDouble())),
+      displayName: data['displayName'] as String? ?? '',
     );
   }
 
@@ -53,6 +60,7 @@ class SecureFinanceRepository {
       'categories': snapshot.categories,
       'goals': snapshot.goals.map((item) => item.toJson()).toList(),
       'budgets': snapshot.budgets,
+      'displayName': snapshot.displayName,
     };
     await _storage.write(key: _key, value: jsonEncode(data));
   }

@@ -184,4 +184,20 @@ void main() {
     expect(find.text('Internet'), findsWidgets);
     expect(find.textContaining('Próxima data estimada:'), findsOneWidget);
   });
+
+  testWidgets('personaliza a saudação com o nome informado', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar meu nome'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Nome para exibir'), 'Ana');
+    await tester.tap(find.text('Salvar').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Olá, Ana!'), findsOneWidget);
+  });
 }
