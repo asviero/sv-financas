@@ -111,6 +111,8 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _MonthlyFlowChart(transactions: transactions),
           const SizedBox(height: 22),
+          _UpcomingRecurring(transactions: transactions),
+          const SizedBox(height: 22),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             const Text('Movimentações recentes',
                 style: TextStyle(
@@ -134,6 +136,62 @@ class DashboardScreen extends StatelessWidget {
               transactions: transactions, balance: income - expenses),
         ],
       );
+}
+
+class _UpcomingRecurring extends StatelessWidget {
+  const _UpcomingRecurring({required this.transactions});
+  final List<Transaction> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final recurring = transactions
+        .where((t) => t.recurring && !t.income)
+        .toList()
+      ..sort((a, b) => (nextMonthlyOccurrence(a.date) ?? DateTime(9999))
+          .compareTo(nextMonthlyOccurrence(b.date) ?? DateTime(9999)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Próximas recorrências',
+          style: TextStyle(
+              color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 17)),
+      const SizedBox(height: 10),
+      if (recurring.isEmpty)
+        const Card(
+            child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Despesas marcadas como mensais aparecerão aqui.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12))))
+      else
+        ...recurring.take(4).map((transaction) {
+          final next = nextMonthlyOccurrence(transaction.date);
+          final dateLabel = next == null
+              ? 'Data indisponível'
+              : '${next.day.toString().padLeft(2, '0')}/${next.month.toString().padLeft(2, '0')}/${next.year}';
+          return Card(
+              margin: const EdgeInsets.only(bottom: 7),
+              child: ListTile(
+                leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFFFF2E7),
+                    child: Icon(Icons.event_repeat,
+                        color: Color(0xFFD48743), size: 19)),
+                title: Text(transaction.title,
+                    style: const TextStyle(
+                        color: AppColors.ink, fontWeight: FontWeight.w600)),
+                subtitle: Text('Próxima data estimada: $dateLabel',
+                    style:
+                        const TextStyle(color: AppColors.muted, fontSize: 11)),
+                trailing: Text(formatMoney(transaction.amount),
+                    style: const TextStyle(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12)),
+              ));
+        }),
+      const SizedBox(height: 4),
+      const Text(
+          'Estimativa baseada no dia da última data cadastrada. O app não cria lançamentos nem envia lembretes.',
+          style: TextStyle(color: AppColors.muted, fontSize: 11)),
+    ]);
+  }
 }
 
 class _MonthlyFlowChart extends StatelessWidget {

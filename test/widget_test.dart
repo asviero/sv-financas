@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sv_financas/main.dart';
+import 'package:sv_financas/models/transaction.dart';
 
 void main() {
+  test('calcula próxima recorrência mensal em meses curtos', () {
+    final due = nextMonthlyOccurrence('31/01/2026', from: DateTime(2026, 2, 1));
+    expect(due, DateTime(2026, 2, 28));
+  });
+
   testWidgets('abre o dashboard sem inventar dados financeiros', (
     tester,
   ) async {
@@ -155,5 +161,27 @@ void main() {
 
     expect(find.text('Moradia'), findsOneWidget);
     expect(find.textContaining('de R\$ 1000,00 usados'), findsOneWidget);
+  });
+
+  testWidgets('mostra próxima recorrência estimada no Início', (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Movimentos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Descrição'), 'Internet');
+    await tester.enterText(find.widgetWithText(TextField, 'Valor (R\$)'), '99');
+    await tester.tap(find.text('Repetir todo mês'));
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Próximas recorrências'), 220,
+        scrollable: find.byType(Scrollable).first);
+
+    expect(find.text('Próximas recorrências'), findsOneWidget);
+    expect(find.text('Internet'), findsWidgets);
+    expect(find.textContaining('Próxima data estimada:'), findsOneWidget);
   });
 }

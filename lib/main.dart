@@ -8,6 +8,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/movements_screen.dart';
 import 'screens/planning_screen.dart';
 import 'screens/profile_screen.dart';
+import 'services/recurring_reminder_service.dart';
 import 'theme/app_theme.dart';
 
 void main() => runApp(const SVFinancasApp());
@@ -63,8 +64,9 @@ class FinanceHome extends StatefulWidget {
   State<FinanceHome> createState() => _FinanceHomeState();
 }
 
-class _FinanceHomeState extends State<FinanceHome> {
+class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
   final repository = SecureFinanceRepository();
+  final recurrenceReminders = RecurringReminderService();
   int tab = 0;
   bool showBalance = true;
   final categories = <String>[
@@ -79,11 +81,26 @@ class _FinanceHomeState extends State<FinanceHome> {
   final transactions = <Transaction>[];
   final goals = <FinancialGoal>[];
   final budgets = <String, double>{};
+  bool dataReady = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && dataReady) {
+      _processRecurring();
+    }
   }
 
   Future<void> _loadData() async {
@@ -100,7 +117,16 @@ class _FinanceHomeState extends State<FinanceHome> {
           }
         }
       });
+      dataReady = true;
+      await _processRecurring();
     } catch (_) {}
+  }
+
+  Future<void> _processRecurring() async {
+    final changed = _generateDueOccurrences();
+    if (changed && mounted) setState(() {});
+    if (changed) await _saveData();
+    await recurrenceReminders.scheduleFor(transactions);
   }
 
   Future<void> _saveData() async {
@@ -117,6 +143,58 @@ class _FinanceHomeState extends State<FinanceHome> {
                 'Não foi possível salvar os dados protegidos neste dispositivo.')));
       }
     }
+  }
+
+  bool _generateDueOccurrences() {
+    final today = DateTime.now();
+    var changed = false;
+    final additions = <Transaction>[];
+    for (var index = 0; index < transactions.length; index++) {
+      final template = transactions[index];
+      if (!template.recurring || template.income) continue;
+      final previous =
+          transactionDate(template.recurrenceThrough ?? template.date);
+      if (previous == null) continue;
+      var next = nextMonthlyOccurrence(template.date,
+          from: previous.add(const Duration(days: 1)));
+      var safety = 0;
+      while (next != null && !next.isAfter(today) && safety < 120) {
+        final date = formatTransactionDate(next);
+        final alreadyAdded = transactions.any((item) =>
+                item.recurrenceSourceId == template.id && item.date == date) ||
+            additions.any((item) =>
+                item.recurrenceSourceId == template.id && item.date == date);
+        if (!alreadyAdded) {
+          additions.add(Transaction(
+            id: '${template.id}-${next.year}${next.month.toString().padLeft(2, '0')}',
+            title: template.title,
+            category: template.category,
+            amount: template.amount,
+            date: date,
+            income: false,
+            recurrenceSourceId: template.id,
+          ));
+          changed = true;
+        }
+        final due = DateTime(next.year, next.month, next.day);
+        transactions[index] = Transaction(
+          id: template.id,
+          title: template.title,
+          category: template.category,
+          amount: template.amount,
+          date: template.date,
+          income: template.income,
+          recurring: template.recurring,
+          recurrenceThrough: formatTransactionDate(due),
+        );
+        next = nextMonthlyOccurrence(template.date,
+            from: due.add(const Duration(days: 1)));
+        safety++;
+        changed = true;
+      }
+    }
+    if (additions.isNotEmpty) transactions.addAll(additions);
+    return changed;
   }
 
   Future<void> deleteAllData() async {
@@ -284,6 +362,7 @@ class _FinanceHomeState extends State<FinanceHome> {
     if (confirmed == true && mounted) {
       setState(() => transactions.remove(transaction));
       _saveData();
+      recurrenceReminders.scheduleFor(transactions);
     }
   }
 
@@ -361,7 +440,7 @@ class _FinanceHomeState extends State<FinanceHome> {
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Movimentação recorrente',
+                  title: const Text('Repetir todo mês',
                       style: TextStyle(fontSize: 13)),
                   value: recurring,
                   onChanged: (value) =>
@@ -402,6 +481,8 @@ class _FinanceHomeState extends State<FinanceHome> {
                   return;
                 }
                 final updated = Transaction(
+                  id: existing?.id ??
+                      DateTime.now().microsecondsSinceEpoch.toString(),
                   title: title.text.trim(),
                   category: category,
                   amount: value,
@@ -409,6 +490,14 @@ class _FinanceHomeState extends State<FinanceHome> {
                       '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}',
                   income: isIncome,
                   recurring: recurring,
+                  recurrenceThrough: recurring
+                      ? (existing == null ||
+                              existing.date != formatTransactionDate(date)
+                          ? formatTransactionDate(date)
+                          : existing.recurrenceThrough ??
+                              formatTransactionDate(date))
+                      : null,
+                  recurrenceSourceId: existing?.recurrenceSourceId,
                 );
                 setState(() {
                   if (existing == null) {
@@ -419,6 +508,16 @@ class _FinanceHomeState extends State<FinanceHome> {
                   }
                 });
                 _saveData();
+                if (updated.recurring) {
+                  recurrenceReminders.requestPermission().then((granted) {
+                    if (granted) recurrenceReminders.scheduleFor(transactions);
+                    if (!granted && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text(
+                              'Lembretes desativados: permita notificações nas configurações do aparelho.')));
+                    }
+                  });
+                }
                 Navigator.pop(dialogContext);
               },
               child: const Text('Salvar'),
