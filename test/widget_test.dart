@@ -120,4 +120,23 @@ void main() {
     expect(find.text('Pagamento'), findsOneWidget);
     expect(find.text('Almoço'), findsNothing);
   });
+
+  testWidgets('mostra o fluxo mensal após registrar uma movimentação',
+      (tester) async {
+    await tester.pumpWidget(const SVFinancasApp());
+    await tester.tap(find.text('Movimentos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Descrição'), 'Compra');
+    await tester.enterText(find.widgetWithText(TextField, 'Valor (R\$)'), '80');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fluxo do mês'), findsOneWidget);
+    expect(find.text('Despesas'), findsOneWidget);
+  });
 }

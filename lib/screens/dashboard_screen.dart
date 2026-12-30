@@ -109,19 +109,7 @@ class DashboardScreen extends StatelessWidget {
                     style: TextStyle(color: AppColors.muted, fontSize: 12))
               ]),
           const SizedBox(height: 12),
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: Center(
-                      child: Text(
-                          transactions.isEmpty
-                              ? 'Seu gráfico aparece aqui depois que você adicionar movimentações.'
-                              : 'Registre movimentações para acompanhar o fluxo do mês.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13,
-                              height: 1.5))))),
+          _MonthlyFlowChart(transactions: transactions),
           const SizedBox(height: 22),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             const Text('Movimentações recentes',
@@ -146,6 +134,148 @@ class DashboardScreen extends StatelessWidget {
               transactions: transactions, balance: income - expenses),
         ],
       );
+}
+
+class _MonthlyFlowChart extends StatelessWidget {
+  const _MonthlyFlowChart({required this.transactions});
+  final List<Transaction> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final monthNames = [
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez'
+    ];
+    final months = List.generate(6, (index) {
+      final date = DateTime(now.year, now.month - (5 - index), 1);
+      double income = 0;
+      double expenses = 0;
+      for (final transaction in transactions) {
+        final parts = transaction.date.split('/');
+        if (parts.length != 3) continue;
+        final day = int.tryParse(parts[0]);
+        final month = int.tryParse(parts[1]);
+        final year = int.tryParse(parts[2]);
+        if (day == null || month == null || year == null) continue;
+        if (year == date.year && month == date.month) {
+          if (transaction.income) {
+            income += transaction.amount;
+          } else {
+            expenses += transaction.amount;
+          }
+        }
+      }
+      return (
+        label: monthNames[date.month - 1],
+        income: income,
+        expenses: expenses
+      );
+    });
+    final maximum = months.fold<double>(
+        0,
+        (value, month) => [value, month.income, month.expenses]
+            .reduce((a, b) => a > b ? a : b));
+    if (maximum == 0) {
+      return const Card(
+          child: Padding(
+              padding: EdgeInsets.all(22),
+              child: Center(
+                  child: Text(
+                      'Seu gráfico aparece aqui depois que você adicionar movimentações.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 13,
+                          height: 1.5)))));
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
+        child: Column(children: [
+          SizedBox(
+            height: 118,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: months
+                  .map((month) => Expanded(
+                          child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                            SizedBox(
+                                height: 86,
+                                child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      _FlowBar(
+                                          value: month.income,
+                                          maximum: maximum,
+                                          color: AppColors.emerald),
+                                      const SizedBox(width: 4),
+                                      _FlowBar(
+                                          value: month.expenses,
+                                          maximum: maximum,
+                                          color: const Color(0xFFE4A96B)),
+                                    ])),
+                            const SizedBox(height: 7),
+                            Text(month.label,
+                                style: const TextStyle(
+                                    color: AppColors.muted, fontSize: 10)),
+                          ])))
+                  .toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _FlowLegend(color: AppColors.emerald, label: 'Receitas'),
+            SizedBox(width: 18),
+            _FlowLegend(color: Color(0xFFE4A96B), label: 'Despesas'),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _FlowBar extends StatelessWidget {
+  const _FlowBar(
+      {required this.value, required this.maximum, required this.color});
+  final double value, maximum;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+      width: 9,
+      height: value == 0 ? 2 : (value / maximum * 82).clamp(3, 82),
+      decoration: BoxDecoration(
+          color: value == 0 ? color.withValues(alpha: .16) : color,
+          borderRadius: BorderRadius.circular(5)));
+}
+
+class _FlowLegend extends StatelessWidget {
+  const _FlowLegend({required this.color, required this.label});
+  final Color color;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(label,
+            style: const TextStyle(color: AppColors.muted, fontSize: 10))
+      ]);
 }
 
 class _Metric extends StatelessWidget {
