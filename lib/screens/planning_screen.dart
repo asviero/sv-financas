@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -30,8 +32,30 @@ class PlanningScreen extends StatefulWidget {
 
 class _PlanningScreenState extends State<PlanningScreen> {
   final price = TextEditingController();
+  final monthlyRate = TextEditingController(text: '0');
   int installments = 1;
+  String simulationType = 'Compra parcelada';
   double? get simulatedPrice => _parseAmount(price.text);
+  double? get simulatedRate => _parseAmount(monthlyRate.text);
+
+  double? get estimatedInstallment {
+    final amount = simulatedPrice;
+    final rate = simulatedRate;
+    if (amount == null || amount <= 0 || rate == null || rate < 0) return null;
+    if (simulationType == 'Compra parcelada' || rate == 0) {
+      return amount / installments;
+    }
+    final monthlyRateDecimal = rate / 100;
+    final factor = math.pow(1 + monthlyRateDecimal, installments);
+    return amount * monthlyRateDecimal * factor / (factor - 1);
+  }
+
+  @override
+  void dispose() {
+    price.dispose();
+    monthlyRate.dispose();
+    super.dispose();
+  }
 
   List<Transaction> get _thisMonth {
     final today = DateTime.now();
@@ -85,14 +109,13 @@ class _PlanningScreenState extends State<PlanningScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Criar nova meta')),
           const SizedBox(height: 26),
-          const Text('Simular uma compra',
+          const Text('Simulador financeiro',
               style: TextStyle(
                   color: AppColors.ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          const Text(
-              'Estimativa simples com base nas movimentações registradas.',
+          const Text('Compare o impacto mensal de uma compra ou empréstimo.',
               style: TextStyle(color: AppColors.muted, fontSize: 12)),
           const SizedBox(height: 12),
           Card(
@@ -101,19 +124,39 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        DropdownButtonFormField<String>(
+                            initialValue: simulationType,
+                            decoration: InputDecoration(
+                                labelText: 'Tipo de simulação'),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'Compra parcelada',
+                                  child: Text('Compra parcelada')),
+                              DropdownMenuItem(
+                                  value: 'Empréstimo',
+                                  child: Text('Empréstimo')),
+                            ],
+                            onChanged: (value) => setState(() {
+                                  simulationType = value ?? 'Compra parcelada';
+                                })),
+                        const SizedBox(height: 12),
                         TextField(
                             controller: price,
                             onChanged: (_) => setState(() {}),
                             keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true),
-                            decoration: const InputDecoration(
-                                labelText: 'Valor da compra (R\$)',
+                            decoration: InputDecoration(
+                                labelText: simulationType == 'Empréstimo'
+                                    ? 'Valor solicitado (R\$)'
+                                    : 'Valor da compra (R\$)',
                                 prefixIcon: Icon(Icons.shopping_bag_outlined))),
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                             initialValue: installments,
-                            decoration:
-                                const InputDecoration(labelText: 'Parcelas'),
+                            decoration: InputDecoration(
+                                labelText: simulationType == 'Empréstimo'
+                                    ? 'Prazo (meses)'
+                                    : 'Parcelas'),
                             items: List.generate(24, (i) => i + 1)
                                 .map((n) => DropdownMenuItem(
                                     value: n,
@@ -122,10 +165,25 @@ class _PlanningScreenState extends State<PlanningScreen> {
                                 .toList(),
                             onChanged: (value) =>
                                 setState(() => installments = value ?? 1)),
-                        if (simulatedPrice != null && simulatedPrice! > 0) ...[
+                        if (simulationType == 'Empréstimo') ...[
+                          const SizedBox(height: 12),
+                          TextField(
+                              controller: monthlyRate,
+                              onChanged: (_) => setState(() {}),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Juros ao mês (%)',
+                                  prefixIcon: Icon(Icons.percent))),
+                        ],
+                        if (estimatedInstallment != null) ...[
                           const SizedBox(height: 16),
                           _ScenarioResult(
-                              monthly: simulatedPrice! / installments,
+                              principal: simulatedPrice!,
+                              monthly: estimatedInstallment!,
+                              installments: installments,
+                              interest: simulationType == 'Empréstimo',
                               available: widget.income - widget.expenses),
                         ],
                       ]))),
@@ -534,12 +592,20 @@ class _ReportValue extends StatelessWidget {
 }
 
 class _ScenarioResult extends StatelessWidget {
-  const _ScenarioResult({required this.monthly, required this.available});
-  final double monthly;
+  const _ScenarioResult(
+      {required this.principal,
+      required this.monthly,
+      required this.installments,
+      required this.interest,
+      required this.available});
+  final double principal, monthly;
+  final int installments;
+  final bool interest;
   final double available;
   @override
   Widget build(BuildContext context) {
     final after = available - monthly;
+    final total = monthly * installments;
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
@@ -551,14 +617,24 @@ class _ScenarioResult extends StatelessWidget {
               style: const TextStyle(
                   color: AppColors.ink, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
+          Text('Total estimado: ${formatMoney(total)}',
+              style: const TextStyle(color: AppColors.ink, fontSize: 12)),
+          if (interest) ...[
+            const SizedBox(height: 4),
+            Text('Juros estimados: ${formatMoney(total - principal)}',
+                style: const TextStyle(color: AppColors.ink, fontSize: 12)),
+          ],
+          const SizedBox(height: 6),
           Text('Disponível registrado após a parcela: ${formatMoney(after)}',
               style: TextStyle(
                   color: after < 0 ? Colors.red.shade700 : AppColors.emerald,
                   fontSize: 12,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 7),
-          const Text(
-              'Cálculo sem juros e sem despesas futuras não cadastradas. Use como referência, não como recomendação financeira.',
+          Text(
+              interest
+                  ? 'Estimativa com parcelas fixas e taxa mensal informada. Não inclui tarifas, impostos ou condições específicas do credor.'
+                  : 'Cálculo sem juros e sem despesas futuras não cadastradas.',
               style:
                   TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
         ]));
