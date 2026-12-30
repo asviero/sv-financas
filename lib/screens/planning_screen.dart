@@ -126,8 +126,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       children: [
                         DropdownButtonFormField<String>(
                             initialValue: simulationType,
-                            decoration: InputDecoration(
-                                labelText: 'Tipo de simulação'),
+                            decoration:
+                                InputDecoration(labelText: 'Tipo de simulação'),
                             items: const [
                               DropdownMenuItem(
                                   value: 'Compra parcelada',

@@ -12,17 +12,26 @@ class SupabaseFinanceSync {
 
   Future<FinanceSnapshot> pull() async {
     final userId = _userId;
-    final rows = await Future.wait([
-      _client.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
-      _client.from('transactions').select().eq('user_id', userId),
-      _client.from('financial_goals').select().eq('user_id', userId),
-      _client.from('category_budgets').select().eq('user_id', userId),
-    ]);
-    final profile = rows[0] as Map<String, dynamic>?;
-    final transactionRows = rows[1] as List<dynamic>;
-    final goalRows = rows[2] as List<dynamic>;
-    final budgetRows = rows[3] as List<dynamic>;
-    final categories = <String>{'Moradia', 'Mercado', 'Transporte', 'Saúde', 'Lazer', 'Renda', 'Outros'};
+    final profile = await _client
+        .from('profiles')
+        .select('display_name')
+        .eq('user_id', userId)
+        .maybeSingle();
+    final transactionRows =
+        await _client.from('transactions').select().eq('user_id', userId);
+    final goalRows =
+        await _client.from('financial_goals').select().eq('user_id', userId);
+    final budgetRows =
+        await _client.from('category_budgets').select().eq('user_id', userId);
+    final categories = <String>{
+      'Moradia',
+      'Mercado',
+      'Transporte',
+      'Saúde',
+      'Lazer',
+      'Renda',
+      'Outros'
+    };
     final transactions = transactionRows.map((raw) {
       final row = Map<String, dynamic>.from(raw as Map);
       categories.add(row['category'] as String);
@@ -31,12 +40,14 @@ class SupabaseFinanceSync {
         title: row['title'] as String,
         category: row['category'] as String,
         amount: (row['amount'] as num).toDouble(),
-        date: formatTransactionDate(DateTime.parse(row['transaction_date'] as String)),
+        date: formatTransactionDate(
+            DateTime.parse(row['transaction_date'] as String)),
         income: row['is_income'] as bool,
         recurring: row['is_recurring'] as bool,
         recurrenceThrough: row['recurrence_through'] == null
             ? null
-            : formatTransactionDate(DateTime.parse(row['recurrence_through'] as String)),
+            : formatTransactionDate(
+                DateTime.parse(row['recurrence_through'] as String)),
         recurrenceSourceId: row['recurrence_source_client_id'] as String?,
       );
     }).toList();
@@ -52,7 +63,8 @@ class SupabaseFinanceSync {
     final budgets = <String, double>{};
     for (final raw in budgetRows) {
       final row = Map<String, dynamic>.from(raw as Map);
-      budgets[row['category'] as String] = (row['monthly_limit'] as num).toDouble();
+      budgets[row['category'] as String] =
+          (row['monthly_limit'] as num).toDouble();
     }
     return FinanceSnapshot(
       transactions: transactions,
@@ -69,46 +81,104 @@ class SupabaseFinanceSync {
       'user_id': userId,
       'display_name': snapshot.displayName,
     });
+    final oldTransactions = await _client
+        .from('transactions')
+        .select('id,client_id')
+        .eq('user_id', userId);
+    final keepTransactionIds = snapshot.transactions.map((e) => e.id).toSet();
+    for (final row in oldTransactions) {
+      if (!keepTransactionIds.contains(row['client_id'])) {
+        await _client
+            .from('transactions')
+            .delete()
+            .eq('id', row['id'])
+            .eq('user_id', userId);
+      }
+    }
+    final oldGoals = await _client
+        .from('financial_goals')
+        .select('id,client_id')
+        .eq('user_id', userId);
+    final keepGoalIds = snapshot.goals.map((e) => e.id).toSet();
+    for (final row in oldGoals) {
+      if (!keepGoalIds.contains(row['client_id'])) {
+        await _client
+            .from('financial_goals')
+            .delete()
+            .eq('id', row['id'])
+            .eq('user_id', userId);
+      }
+    }
+    final oldBudgets = await _client
+        .from('category_budgets')
+        .select('id,category')
+        .eq('user_id', userId);
+    for (final row in oldBudgets) {
+      if (!snapshot.budgets.containsKey(row['category'])) {
+        await _client
+            .from('category_budgets')
+            .delete()
+            .eq('id', row['id'])
+            .eq('user_id', userId);
+      }
+    }
     if (snapshot.transactions.isNotEmpty) {
-      await _client.from('transactions').upsert(snapshot.transactions.map((item) {
-        final date = transactionDate(item.date)!;
-        return {
-          'user_id': userId,
-          'client_id': item.id,
-          'title': item.title,
-          'category': item.category,
-          'amount': item.amount,
-          'transaction_date': _isoDate(date),
-          'is_income': item.income,
-          'is_recurring': item.recurring,
-          'recurrence_through': item.recurrenceThrough == null
-              ? null
-              : _isoDate(transactionDate(item.recurrenceThrough!)!),
-          'recurrence_source_client_id': item.recurrenceSourceId,
-        };
-      }).toList(), onConflict: 'user_id,client_id');
+      await _client.from('transactions').upsert(
+          snapshot.transactions.map((item) {
+            final date = transactionDate(item.date)!;
+            return {
+              'user_id': userId,
+              'client_id': item.id,
+              'title': item.title,
+              'category': item.category,
+              'amount': item.amount,
+              'transaction_date': _isoDate(date),
+              'is_income': item.income,
+              'is_recurring': item.recurring,
+              'recurrence_through': item.recurrenceThrough == null
+                  ? null
+                  : _isoDate(transactionDate(item.recurrenceThrough!)!),
+              'recurrence_source_client_id': item.recurrenceSourceId,
+            };
+          }).toList(),
+          onConflict: 'user_id,client_id');
     }
     if (snapshot.goals.isNotEmpty) {
-      await _client.from('financial_goals').upsert(snapshot.goals.map((item) => {
-        'user_id': userId,
-        'client_id': _goalClientId(item),
-        'name': item.name,
-        'target_amount': item.target,
-        'saved_amount': item.saved,
-        'deadline': _isoDate(item.deadline),
-      }).toList(), onConflict: 'user_id,client_id');
+      await _client.from('financial_goals').upsert(
+          snapshot.goals
+              .map((item) => {
+                    'user_id': userId,
+                    'client_id': item.id,
+                    'name': item.name,
+                    'target_amount': item.target,
+                    'saved_amount': item.saved,
+                    'deadline': _isoDate(item.deadline),
+                  })
+              .toList(),
+          onConflict: 'user_id,client_id');
     }
     if (snapshot.budgets.isNotEmpty) {
-      await _client.from('category_budgets').upsert(snapshot.budgets.entries.map((item) => {
-        'user_id': userId,
-        'category': item.key,
-        'monthly_limit': item.value,
-      }).toList(), onConflict: 'user_id,category');
+      await _client.from('category_budgets').upsert(
+          snapshot.budgets.entries
+              .map((item) => {
+                    'user_id': userId,
+                    'category': item.key,
+                    'monthly_limit': item.value,
+                  })
+              .toList(),
+          onConflict: 'user_id,category');
     }
   }
 
-  String _goalClientId(FinancialGoal goal) =>
-      '${goal.name.trim().toLowerCase()}-${goal.deadline.toIso8601String().substring(0, 10)}';
+  Future<void> clear() async {
+    final userId = _userId;
+    await _client.from('transactions').delete().eq('user_id', userId);
+    await _client.from('financial_goals').delete().eq('user_id', userId);
+    await _client.from('category_budgets').delete().eq('user_id', userId);
+    await _client
+        .from('profiles')
+        .update({'display_name': ''}).eq('user_id', userId);
+  }
 
   String _isoDate(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/secure_finance_repository.dart';
+import 'data/supabase_finance_sync.dart';
 import 'models/financial_goal.dart';
 import 'models/transaction.dart';
 import 'screens/assistant_screen.dart';
@@ -101,6 +102,10 @@ class FinanceHome extends StatefulWidget {
 
 class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
   final repository = SecureFinanceRepository();
+  SupabaseFinanceSync? get cloudSync =>
+      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty
+          ? SupabaseFinanceSync(Supabase.instance.client)
+          : null;
   final recurrenceReminders = RecurringReminderService();
   int tab = 0;
   bool showBalance = true;
@@ -141,7 +146,19 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
 
   Future<void> _loadData() async {
     try {
-      final snapshot = await repository.load();
+      var snapshot = await repository.load();
+      final cloud = cloudSync;
+      if (cloud != null) {
+        final remote = await cloud.pull();
+        if (remote.transactions.isEmpty &&
+            remote.goals.isEmpty &&
+            remote.budgets.isEmpty) {
+          await cloud.push(snapshot);
+        } else {
+          snapshot = remote;
+          await repository.save(remote);
+        }
+      }
       if (!mounted) return;
       setState(() {
         transactions.addAll(snapshot.transactions);
@@ -169,6 +186,12 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
   Future<void> _saveData() async {
     try {
       await repository.save(FinanceSnapshot(
+          transactions: transactions,
+          categories: categories,
+          goals: goals,
+          budgets: budgets,
+          displayName: displayName));
+      await cloudSync?.push(FinanceSnapshot(
           transactions: transactions,
           categories: categories,
           goals: goals,
@@ -238,6 +261,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
   Future<void> deleteAllData() async {
     try {
       await repository.clear();
+      await cloudSync?.clear();
       if (!mounted) return;
       setState(() {
         transactions.clear();
