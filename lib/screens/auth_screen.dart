@@ -61,6 +61,32 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (email.isEmpty) {
+      _message('Informe seu e-mail para receber o link de recuperação.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: 'com.svfinancas.app://login-callback/',
+      );
+      if (mounted) {
+        _message(
+            'Se o e-mail estiver cadastrado, enviaremos um link de recuperação.');
+      }
+    } on AuthException catch (error) {
+      if (mounted) _message(_friendlyError(error.message));
+    } catch (_) {
+      if (mounted)
+        _message('Não foi possível enviar o link. Verifique a conexão.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String _friendlyError(String value) {
     final message = value.toLowerCase();
     if (message.contains('invalid login credentials')) {
@@ -154,6 +180,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                     strokeWidth: 2, color: Colors.white))
                             : Text(
                                 _creatingAccount ? 'Criar conta' : 'Entrar')),
+                    if (!_creatingAccount)
+                      TextButton(
+                          onPressed: _busy ? null : _resetPassword,
+                          child: const Text('Esqueci minha senha')),
                     TextButton(
                         onPressed: _busy
                             ? null

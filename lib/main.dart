@@ -58,7 +58,7 @@ class _SVFinancasAppState extends State<SVFinancasApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'SV Finanças',
+        title: 'sv',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
@@ -212,7 +212,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
     final additions = <Transaction>[];
     for (var index = 0; index < transactions.length; index++) {
       final template = transactions[index];
-      if (!template.recurring || template.income) continue;
+      if (!template.recurring) continue;
       final previous =
           transactionDate(template.recurrenceThrough ?? template.date);
       if (previous == null) continue;
@@ -232,7 +232,7 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
             category: template.category,
             amount: template.amount,
             date: date,
-            income: false,
+            income: template.income,
             recurrenceSourceId: template.id,
           ));
           changed = true;
@@ -290,11 +290,19 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
     }
   }
 
+  bool _hasOccurred(Transaction transaction) {
+    final date = transactionDate(transaction.date);
+    final today = DateTime.now();
+    return date != null &&
+        !DateTime(date.year, date.month, date.day)
+            .isAfter(DateTime(today.year, today.month, today.day));
+  }
+
   double get income => transactions
-      .where((t) => t.income)
+      .where((t) => t.income && _hasOccurred(t))
       .fold(0, (total, t) => total + t.amount);
   double get expenses => transactions
-      .where((t) => !t.income)
+      .where((t) => !t.income && _hasOccurred(t))
       .fold(0, (total, t) => total + t.amount);
 
   @override
@@ -363,9 +371,10 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
                     color: Colors.white, fontWeight: FontWeight.w700)),
           ),
         ),
-        title: const Text('SV Finanças',
-            style:
-                TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+        title: Text('sv',
+            style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurface)),
         actions: [
           IconButton(
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
@@ -512,8 +521,9 @@ class _FinanceHomeState extends State<FinanceHome> with WidgetsBindingObserver {
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Repetir todo mês',
-                      style: TextStyle(fontSize: 13)),
+                  title: Text(
+                      isIncome ? 'Receber todo mês' : 'Repetir todo mês',
+                      style: const TextStyle(fontSize: 13)),
                   value: recurring,
                   onChanged: (value) =>
                       setDialogState(() => recurring = value ?? false),

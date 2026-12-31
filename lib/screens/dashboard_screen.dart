@@ -25,8 +25,8 @@ class DashboardScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Text(DateTime.now().toLocal().toString().substring(0, 10),
-              style: const TextStyle(
-                  color: AppColors.muted,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1)),
@@ -35,8 +35,8 @@ class DashboardScreen extends StatelessWidget {
               displayName.trim().isEmpty
                   ? 'Seu dinheiro, com clareza.'
                   : 'Olá, ${displayName.trim()}!',
-              style: const TextStyle(
-                  color: AppColors.ink,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 23,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 18),
